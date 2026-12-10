@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sim Roster</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#b8f5d0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sim Roster">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm working tool, read on a phone between duties.
+   IDEA: flight progress strips in a strip board — one strip per sim session.
+   PICTURE: the strips themselves, grouped by week; the "my week" board is the hero.
+   COLOUR and TYPE: white/ink with one mint field; fleet tags as small colour keys. Space Grotesk + Inter.
+   LAYOUT: one column, sticky tab bar, large hanging times on the left of each strip. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d0f10);--ink:light-dark(#111416,#eef1f2);--mute:light-dark(#5d666c,#9aa4aa);--line:light-dark(#e3e7e9,#24292c);--card:light-dark(#f6f8f8,#15191b);--mint:light-dark(#b8f5d0,#123d29);--mintInk:light-dark(#0b3a22,#b8f5d0);--a320:#2f7de1;--a330:#e0812b;--a340:#17a398;--warn:light-dark(#9a5b00,#f2b45a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:"Space Grotesk",Inter,sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:0 max(4vw,14px)}
+button{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head><body>
+<style>
+.top{background:var(--mint);color:var(--mintInk);padding:calc(22px + env(safe-area-inset-top)) 0 18px}
+.top h1{margin:0;font-size:clamp(26px,7vw,38px);line-height:1.05;text-wrap:balance}
+.top p{margin:6px 0 0;font-size:14px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:16px}
+.kpi{background:color-mix(in srgb,var(--bg) 55%,transparent);border-radius:10px;padding:8px 10px}
+.kpi b{display:block;font:700 clamp(20px,6vw,28px)/1 "Space Grotesk",sans-serif}
+.kpi span{font-size:12px}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;gap:4px}
+nav a{flex:1;text-align:center;padding:13px 4px;min-height:44px;text-decoration:none;color:var(--mute);font-weight:600;font-size:15px;border-bottom:3px solid transparent}
+nav a[aria-current]{color:var(--ink);border-color:var(--ink)}
+</style>
+<header class="top" id="top"><div class="wrap">
+<h1>Sim roster</h1>
+<p id="sub">A320 · A330 · A340 combined</p>
+<div class="kpis" id="kpis"></div>
+</div></header>
+<nav id="nav" hidden><div class="wrap">
+<a href="#me" data-v="me">Mine</a><a href="#all" data-v="all">All</a><a href="#people" data-v="people">People</a><a href="#changes" data-v="changes">Changes</a>
+</div></nav>
+
+<style>
+main{padding:14px 0 40px}
+.wk{margin:22px 0 8px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.wk h2{margin:0;font-size:20px}
+.wk small{color:var(--mute);font-size:13px;white-space:nowrap}
+.day{margin:16px 0 6px;font-weight:600;font-size:14px;color:var(--mute)}
+.day.today{color:var(--ink)}
+.day.today::after{content:"Today";margin-left:8px;background:var(--ink);color:var(--bg);font-size:12px;padding:1px 7px;border-radius:9px}
+.strip{display:grid;grid-template-columns:70px minmax(0,1fr) auto;align-items:start;gap:0 12px;background:var(--card);border-left:6px solid var(--fc);border-radius:6px;padding:10px 12px;margin:6px 0}
+.strip.ext{opacity:.55}
+.t{font:700 18px/1.1 "Space Grotesk",sans-serif;white-space:nowrap}
+.t small{display:block;font:500 12px/1.3 Inter,sans-serif;color:var(--mute);margin-top:3px}
+.hd{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.fl{font-size:12px;font-weight:700;color:#fff;background:var(--fc);padding:1px 7px;border-radius:4px}
+.act{font-weight:600}
+.role{font-size:12px;font-weight:600;padding:1px 7px;border-radius:9px;border:1px solid currentColor}
+.role.g{color:var(--a340)}.role.r{color:var(--a320)}
+.ppl{margin-top:4px;font-size:14px;color:var(--mute)}
+.ppl b{color:var(--ink);font-weight:600}
+.me{background:var(--mint);color:var(--mintInk);border-radius:3px;padding:0 3px}
+.amd{font-size:12px;font-weight:700;color:var(--warn);border:1px dashed currentColor;padding:0 6px;border-radius:9px}
+select{flex:1 1 240px;font-size:16px;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.note{font-size:12px;color:var(--warn);margin-top:3px}
+.empty{color:var(--mute);font-size:14px;padding:6px 0}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 8px}
+.ctrl input{flex:1 1 200px;font-size:16px;padding:10px 12px;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.chip{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:22px;background:var(--bg);cursor:pointer;font-weight:600;font-size:14px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip:focus-visible,nav a:focus-visible,input:focus-visible,.prow:focus-visible{outline:3px solid var(--a320);outline-offset:2px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{font-size:12px;color:var(--mute);text-align:left;font-weight:600;padding:6px 4px;border-bottom:1px solid var(--line)}
+td{padding:9px 4px;border-bottom:1px solid var(--line)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;width:64px}
+.prow{cursor:pointer}
+.bar{height:6px;border-radius:3px;background:var(--line);margin-top:4px;display:flex;overflow:hidden}
+.bar i{display:block;height:100%}
+.edit{min-height:44px;min-width:52px;border:1px solid var(--line);background:var(--bg);border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;margin:-4px -4px 0 6px}
+.amd.ed{color:var(--a320)}
+.ebar{background:var(--card);border-radius:8px;padding:10px 12px;font-size:14px;margin:6px 0}.ebar a{color:inherit;font-weight:600}
+.chip.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}.chip.warn{color:#c0392b}.chip.sm{min-height:36px;padding:0 10px;font-size:13px}.chip:disabled{opacity:.4}
+.h{font-size:20px;margin:22px 0 6px}.chg{padding-left:18px}.chg li{margin:8px 0}
+.ov{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}.ov[hidden]{display:none}
+.dlg{background:var(--bg);width:min(560px,100%);max-height:92vh;overflow:auto;border-radius:14px 14px 0 0;padding:6px 18px calc(18px + env(safe-area-inset-bottom))}
+.dlg.sm{border-radius:14px;margin:auto 16px;padding:16px}
+@media(min-width:640px){.ov{align-items:center}.dlg{border-radius:14px}}
+.lbl{display:block;font-size:13px;font-weight:600;color:var(--mute);margin-top:10px}
+.lbl input,.lbl select,textarea{display:block;width:100%;margin-top:4px;font-size:16px;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font-family:inherit}
+textarea{min-height:90px;margin:6px 0}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 8px}
+.chk{display:flex;gap:8px;align-items:center;margin:14px 0 4px;font-size:15px;min-height:44px}.chk input{width:22px;height:22px}
+.ctrl.end{justify-content:flex-end;margin-top:14px}
+details{margin-top:28px;font-size:14px;color:var(--mute);border-top:1px solid var(--line);padding-top:12px}
+summary{cursor:pointer;font-weight:600;color:var(--ink);min-height:44px;display:flex;align-items:center}
+details li{margin:4px 0}
+</style>
+<style>
+.lock{max-width:420px;margin:40px auto;padding:0 16px}.lock h2{font-size:24px;margin:0 0 6px}
+.lock input{display:block;width:100%;font-size:16px;min-height:48px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);margin:14px 0 10px}
+.lock .chip{width:100%}.err{color:#c0392b;font-size:14px;min-height:20px}
+.upd{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;margin-top:8px}.upd button{min-height:36px;padding:0 12px;border-radius:18px;border:1px solid currentColor;background:transparent;font-weight:600;font-size:13px;cursor:pointer}
+</style>
+<section class="lock" id="lock" hidden><h2>Enter roster passphrase</h2><p class="empty">Ask the training department for the passphrase. You only need to enter it once on this phone.</p>
+<form id="lockf"><input id="pw" type="password" autocomplete="current-password" aria-label="Passphrase" required><div class="err" id="lerr" role="alert"></div><button class="chip pri" type="submit">Unlock</button></form></section>
+<main class="wrap" id="main"></main>
+<div class="wrap"><details id="notes"><summary>How this was read &amp; points to check</summary><ul id="notelist"></ul></details></div>
+<div class="ov" id="ov" hidden><form class="dlg" id="dlg" autocomplete="off"></form></div>
+<datalist id="names"></datalist>
+<script>
+const BOOT={};
+{
+const TODAY=(()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')})();
+const KEY='simEdits',PWK='simPass';
+const FC={A320:'var(--a320)',A330:'var(--a330)',A340:'var(--a340)'};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const slug=n=>n.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const DN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const pd=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const fmt=s=>{const d=pd(s);return DN[d.getDay()]+' '+d.getDate()+' '+MN[d.getMonth()]};
+const wkKey=s=>{const d=pd(s);d.setDate(d.getDate()-(d.getDay()+6)%7);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const wkLabel=k=>{const a=pd(k),b=new Date(a);b.setDate(a.getDate()+6);return a.getDate()+' '+MN[a.getMonth()]+' – '+b.getDate()+' '+MN[b.getMonth()]};
+const hh=s=>(s||'').replace('h',':');
+const names=s=>[...s.instructors,...s.crew].map(p=>p.name);
+const sig=s=>s?JSON.stringify([s.date,s.brief,s.start,s.end,s.activity,names(s)]):'';
+
+/* ---- edits kept on this device ---- */
+let E={mod:{},add:[]};
+try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&j.mod)E=j}catch(e){}
+let canSave=true;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(E))}catch(e){canSave=false}};
+let DATA=[],BASE={},META={};
+let SS=[],train=[],ALL=[],mine=[],ME='';
+function rebuild(){
+  for(const id of Object.keys(E.mod))if(!BASE[id])delete E.mod[id];
+  SS=DATA.filter(s=>E.mod[s.id]!==null).map(s=>E.mod[s.id]?{...E.mod[s.id],id:s.id,edited:1,stale:E.mod[s.id]._base&&E.mod[s.id]._base!==sig(s)}:s).concat(E.add.map(s=>({...s,edited:1,local:1})));
+  SS.sort((x,y)=>(x.date+(x.brief||x.start)).localeCompare(y.date+(y.brief||y.start))||x.fleet.localeCompare(y.fleet));
+  train=SS.filter(s=>!s.external);
+  ALL=[...new Set(train.flatMap(names))].filter(n=>n&&n!=='TBA').sort((a,b)=>a.localeCompare(b));
+  if(ME&&!ALL.includes(ME))ME='';
+  mine=train.filter(s=>names(s).includes(ME));
+  document.getElementById('names').innerHTML=ALL.map(n=>'<option value="'+esc(n)+'">').join('');
+  kpis();
+}
+const nEdits=()=>Object.keys(E.mod).length+E.add.length;
+try{ME=localStorage.getItem('simWho')||''}catch(e){}
+function setMe(n){ME=n;try{localStorage.setItem('simWho',n)}catch(e){}mine=train.filter(s=>names(s).includes(ME));kpis()}
+const roleOf=s=>s.instructors.some(p=>p.name===ME)?'g':s.crew.some(p=>p.name===ME)?'r':null;
+
+const nm=p=>{const n=esc(p.name)+(p.man?' (man)':'');return p.name===ME?'<span class="me">'+n+'</span>':n};
+function strip(s,showRole){
+  const r=showRole&&roleOf(s);
+  const time='<div class="t">'+esc(hh(s.start))+'<small>'+(s.brief?'brief '+esc(hh(s.brief))+'<br>':'')+'to '+esc(hh(s.end))+'</small></div>';
+  let b='<div><div class="hd"><span class="fl">'+esc(s.fleet)+'</span><span class="act">'+esc(s.activity||'—')+'</span>'+(s.amend&&!s.edited?'<span class="amd">'+esc(s.amend)+'</span>':'')+(s.edited?'<span class="amd ed">'+(s.local?'Added':'Edited')+' on this device</span>':'')+(s.stale?'<span class="amd">Official roster changed since your edit</span>':'')+(r?'<span class="role '+r+'">'+(r==='g'?'Giving':'Receiving')+'</span>':'')+'</div>';
+  if(s.external)b+='<div class="ppl">External / other booking'+(s.notes.length?' · '+s.notes.map(esc).join(' · '):'')+'</div>';
+  else{
+    b+='<div class="ppl">Instructor: <b>'+(s.instructors.map(nm).join(' / ')||'—')+'</b></div><div class="ppl">Crew: <b>'+(s.crew.map(nm).join(', ')||'—')+'</b></div>';
+    const fl=[];if(s.instructors.some(p=>p.name==='TBA'))fl.push('Instructor still TBA');if(s.notes.length)fl.push('Roster also shows: '+s.notes.map(esc).join(', '));
+    if(fl.length)b+='<div class="note">'+fl.join(' · ')+'</div>';
+  }
+  return '<div class="strip'+(s.external?' ext':'')+'" style="--fc:'+FC[s.fleet]+'">'+time+b+'</div><button class="edit" data-id="'+esc(s.id)+'" aria-label="Edit '+esc(s.activity)+' '+esc(fmt(s.date))+'">Edit</button></div>';
+}
+function byWeek(list,showRole,emptyMsg){
+  if(!list.length)return '<p class="empty">'+emptyMsg+'</p>';
+  const W={};list.forEach(s=>{(W[wkKey(s.date)]??=[]).push(s)});
+  return Object.keys(W).sort().map(k=>{
+    const L=W[k],g=L.filter(s=>roleOf(s)==='g').length,r=L.filter(s=>roleOf(s)==='r').length;
+    let h='<div class="wk"><h2>'+wkLabel(k)+'</h2><small>'+(showRole?g+' giving · '+r+' receiving':L.filter(s=>!s.external).length+' sessions')+'</small></div>',cur='';
+    L.forEach(s=>{if(s.date!==cur){cur=s.date;h+='<div class="day'+(s.date===TODAY?' today':'')+'">'+fmt(s.date)+'</div>'}h+=strip(s,showRole)});
+    return h}).join('');
+}
+function kpis(){
+  const g=mine.filter(s=>roleOf(s)==='g').length,next=mine.find(s=>s.date>=TODAY);
+  document.getElementById('kpis').innerHTML=!ME?'':[[mine.length,'my sessions'],[g,'giving'],[mine.length-g,'receiving'],[next?fmt(next.date).replace(/^\w+ /,''):'—','my next']].map(([a,b])=>'<div class="kpi"><b>'+esc(a)+'</b><span>'+b+'</span></div>').join('');
+}
+const M=document.getElementById('main');
+const st={fleet:'All',q:'',ext:false,upcoming:false};
+const banner=()=>nEdits()?'<div class="ebar">'+nEdits()+' change'+(nEdits()>1?'s':'')+' made on this device'+(canSave?'':' — <b>this browser is not saving them</b>')+'. <a href="#changes">Manage</a></div>':'';
+function vMe(){
+  const L=st.upcoming?mine.filter(s=>s.date>=TODAY):mine;
+  M.innerHTML=banner()+'<div class="ctrl"><select id="who" aria-label="Whose sessions"><option value="">Choose your name…</option>'+ALL.map(n=>'<option'+(n===ME?' selected':'')+'>'+esc(n)+'</option>').join('')+'</select></div>'+
+   (ME?'<div class="ctrl"><button class="chip" type="button" id="up" aria-pressed="'+st.upcoming+'">From today only</button><button class="chip" type="button" data-new>+ Add session</button></div>'+byWeek(L,true,'No sessions on these rosters.'):'<p class="empty">Pick your name to see the sessions you are giving and receiving. Your choice is remembered on this device.</p>');
+  const w=document.getElementById('who');w.onchange=()=>{setMe(w.value);vMe()};
+  const u=document.getElementById('up');if(u)u.onclick=()=>{st.upcoming=!st.upcoming;vMe()};
+}
+function vAll(){
+  M.innerHTML=banner()+'<div class="ctrl"><input id="q" type="search" placeholder="Search name or exercise" value="'+esc(st.q)+'" aria-label="Search"></div><div class="ctrl">'+['All','A320','A330','A340'].map(x=>'<button class="chip" type="button" data-f="'+x+'" aria-pressed="'+(st.fleet===x)+'">'+x+'</button>').join('')+'<button class="chip" type="button" id="ex" aria-pressed="'+st.ext+'">Show external</button><button class="chip" type="button" data-new>+ Add</button></div><div id="res"></div>';
+  const draw=()=>{const q=st.q.trim().toLowerCase();
+    document.getElementById('res').innerHTML=byWeek(SS.filter(s=>(st.ext||!s.external)&&(st.fleet==='All'||s.fleet===st.fleet)&&(!q||(s.activity+' '+names(s).join(' ')+' '+s.notes.join(' ')).toLowerCase().includes(q))),false,'Nothing matches.')};
+  const q=document.getElementById('q');q.oninput=()=>{st.q=q.value;draw()};
+  M.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{st.fleet=b.dataset.f;vAll()});
+  document.getElementById('ex').onclick=()=>{st.ext=!st.ext;vAll()};
+  draw();
+}
+function vPeople(){
+  const P={};
+  train.forEach(s=>{s.instructors.forEach(p=>{if(p.name==='TBA')return;(P[p.name]??={g:0,r:0,f:new Set()}).g++;P[p.name].f.add(s.fleet)});s.crew.forEach(p=>{(P[p.name]??={g:0,r:0,f:new Set()}).r++;P[p.name].f.add(s.fleet)})});
+  const rows=Object.entries(P).sort((a,b)=>(b[1].g+b[1].r)-(a[1].g+a[1].r)||a[0].localeCompare(b[0])),mx=Math.max(1,...rows.map(([,v])=>v.g+v.r));
+  M.innerHTML=banner()+'<p class="empty">Tap a name to see their sessions. Green = giving, blue = receiving. External bookings not counted.</p><table><thead><tr><th>Name</th><th class="n">Giving</th><th class="n">Receiving</th></tr></thead><tbody>'+
+  rows.map(([n,v])=>'<tr class="prow" tabindex="0" data-n="'+esc(n)+'"><td>'+(n===ME?'<span class="me">'+esc(n)+'</span>':esc(n))+' <small style="color:var(--mute)">'+[...v.f].sort().join(' ')+'</small><div class="bar" style="width:'+Math.max(8,(v.g+v.r)/mx*100)+'%"><i style="width:'+(v.g/(v.g+v.r)*100)+'%;background:var(--a340)"></i><i style="width:'+(v.r/(v.g+v.r)*100)+'%;background:var(--a320)"></i></div></td><td class="n">'+v.g+'</td><td class="n">'+v.r+'</td></tr>').join('')+'</tbody></table>';
+  M.querySelectorAll('.prow').forEach(r=>{const go=()=>{st.q=r.dataset.n;st.fleet='All';location.hash='all'};r.onclick=go;r.onkeydown=e=>{if(e.key==='Enter')go()}});
+}
+function vChanges(){
+  const items=Object.entries(E.mod).map(([id,v])=>{const b=BASE[id];return '<li><b>'+(v===null?'Removed':'Edited')+':</b> '+esc(b.fleet+' '+b.activity+', '+fmt(b.date))+' <button class="chip sm" type="button" data-undo="'+esc(id)+'">Undo</button></li>'}).concat(E.add.map((s,i)=>'<li><b>Added:</b> '+esc(s.fleet+' '+s.activity+', '+fmt(s.date))+' <button class="chip sm" type="button" data-unadd="'+i+'">Remove</button></li>'));
+  M.innerHTML='<h2 class="h">Changes on this device</h2><p class="empty">Edits are stored only in this browser on this phone. Nobody else sees them unless you send them.</p>'+(items.length?'<ul class="chg">'+items.join('')+'</ul>':'<p class="empty">No changes yet. Tap <b>Edit</b> on any session to move a time or change a name.</p>')+
+  '<h2 class="h">Share changes with a colleague</h2><p class="empty">Copy your changes and send them (e.g. WhatsApp or email). They paste them below on their device.</p><div class="ctrl"><button class="chip" type="button" id="cpy"'+(items.length?'':' disabled')+'>Copy my changes</button><span id="cpm" class="empty"></span></div><textarea id="out" readonly hidden></textarea>'+
+  '<label class="lbl" for="imp">Paste changes received</label><textarea id="imp" placeholder="Paste here"></textarea><div class="ctrl"><button class="chip" type="button" id="doimp">Apply pasted changes</button><span id="impm" class="empty"></span></div>'+
+  '<h2 class="h">Start over</h2><div class="ctrl"><button class="chip warn" type="button" id="clr"'+(items.length?'':' disabled')+'>Clear all my changes</button></div>';
+  M.querySelectorAll('[data-undo]').forEach(b=>b.onclick=()=>{delete E.mod[b.dataset.undo];commit();vChanges()});
+  M.querySelectorAll('[data-unadd]').forEach(b=>b.onclick=()=>{E.add.splice(+b.dataset.unadd,1);commit();vChanges()});
+  document.getElementById('cpy').onclick=()=>{const t='SIMROSTER '+JSON.stringify(E),m=document.getElementById('cpm'),o=document.getElementById('out');
+    navigator.clipboard.writeText(t).then(()=>m.textContent='Copied — paste it into a message',()=>{o.hidden=false;o.value=t;o.select();m.textContent='Select all and copy the text below'})};
+  document.getElementById('doimp').onclick=()=>{const m=document.getElementById('impm');try{const t=document.getElementById('imp').value.trim().replace(/^SIMROSTER(-DEC26)?\s*/,'');const j=JSON.parse(t);
+    if(!j||typeof j.mod!=='object'||!Array.isArray(j.add))throw 0;let n=0;
+    for(const[id,v] of Object.entries(j.mod))if(BASE[id]){E.mod[id]=v;n++}
+    for(const s of j.add)if(s&&s.date&&s.fleet&&!E.add.some(a=>a.uid===s.uid)){E.add.push(s);n++}
+    commit();vChanges();document.getElementById('impm').textContent=n+' change'+(n===1?'':'s')+' applied'}catch(e){m.textContent='That text could not be read. Copy the whole message, starting SIMROSTER.'}};
+  document.getElementById('clr').onclick=()=>confirmBox('Clear all '+nEdits()+' changes on this device and go back to the roster as issued?',()=>{E={mod:{},add:[]};commit();vChanges()});
+}
+function commit(){save();rebuild()}
+
+/* ---- edit dialog ---- */
+const ov=document.getElementById('ov'),dlg=document.getElementById('dlg');
+const toT=s=>s?s.replace('h',':'):'',fromT=v=>v?v.replace(':','h'):'';
+const pIn=p=>p?p.name+(p.man?' (man)':''):'';
+const pOut=v=>{v=v.trim();if(!v)return null;const m=/\s*\(man\)$/i.test(v);return{name:v.replace(/\s*\(man\)$/i,'').trim(),man:m}};
+let editing=null;
+function openEdit(id){
+  const cur=id?SS.find(s=>s.id===id):null;editing=cur;
+  const s=cur||{fleet:'A320',date:TODAY,activity:'',brief:'',start:'',end:'',instructors:[],crew:[],notes:[],external:false};
+  const f=(l,h)=>'<label class="lbl">'+l+h+'</label>';
+  dlg.innerHTML='<h2 class="h">'+(cur?'Edit session':'Add session')+'</h2>'+
+   '<div class="g2">'+f('Fleet','<select name="fleet">'+['A320','A330','A340'].map(x=>'<option'+(x===s.fleet?' selected':'')+'>'+x+'</option>').join('')+'</select>')+f('Date','<input name="date" type="date" required value="'+esc(s.date)+'">')+'</div>'+
+   f('Exercise / activity','<input name="activity" required value="'+esc(s.activity)+'" placeholder="e.g. PREC 2">')+
+   '<div class="g3">'+f('Brief','<input name="brief" type="time" value="'+esc(toT(s.brief))+'">')+f('Sim start','<input name="start" type="time" required value="'+esc(toT(s.start))+'">')+f('Sim end','<input name="end" type="time" required value="'+esc(toT(s.end))+'">')+'</div>'+
+   f('Instructor','<input name="i1" list="names" value="'+esc(pIn(s.instructors[0]))+'">')+
+   f('Second instructor / oversight (optional)','<input name="i2" list="names" value="'+esc(pIn(s.instructors[1]))+'">')+
+   '<div class="g2">'+f('Crew 1','<input name="c1" list="names" value="'+esc(pIn(s.crew[0]))+'">')+f('Crew 2','<input name="c2" list="names" value="'+esc(pIn(s.crew[1]))+'">')+'</div>'+
+   f('Notes (optional)','<input name="notes" value="'+esc(s.notes.join(', '))+'">')+
+   '<label class="chk"><input type="checkbox" name="ext"'+(s.external?' checked':'')+'> External / other booking (not counted)</label>'+
+   '<div class="ctrl end">'+(cur?'<button class="chip warn" type="button" id="del">'+(cur.local?'Remove':'Remove session')+'</button>'+(cur.edited&&!cur.local?'<button class="chip" type="button" id="rst">Back to roster</button>':''):'')+'<button class="chip" type="button" id="cxl">Cancel</button><button class="chip pri" type="submit">Save</button></div>';
+  ov.hidden=false;document.body.style.overflow='hidden';dlg.querySelector('[name=activity]').focus({preventScroll:true});
+  dlg.querySelector('#cxl').onclick=closeEdit;
+  const d=dlg.querySelector('#del');if(d)d.onclick=()=>confirmBox('Remove '+cur.activity+' on '+fmt(cur.date)+' from your view?',()=>{if(cur.local)E.add=E.add.filter(a=>a.uid!==cur.uid);else E.mod[cur.id]=null;commit();closeEdit();route()});
+  const r=dlg.querySelector('#rst');if(r)r.onclick=()=>{delete E.mod[cur.id];commit();closeEdit();route()};
+}
+function closeEdit(){ov.hidden=true;document.body.style.overflow='';editing=null}
+dlg.onsubmit=e=>{e.preventDefault();const F=new FormData(dlg),g=k=>(F.get(k)||'').trim();
+  const s={fleet:g('fleet'),date:g('date'),activity:g('activity'),brief:fromT(g('brief')),start:fromT(g('start')),end:fromT(g('end')),
+    instructors:[pOut(g('i1')),pOut(g('i2'))].filter(Boolean),crew:[pOut(g('c1')),pOut(g('c2'))].filter(Boolean),
+    notes:g('notes')?g('notes').split(',').map(x=>x.trim()).filter(Boolean):[],external:!!F.get('ext'),amend:''};
+  if(!s.brief)delete s.brief;
+  const cur=editing;
+  if(cur&&cur.local){const i=E.add.findIndex(a=>a.uid===cur.uid);E.add[i]={...s,uid:cur.uid,id:cur.id}}
+  else if(cur){s._base=sig(BASE[cur.id]);E.mod[cur.id]=s}
+  else{const uid='u'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);E.add.push({...s,uid,id:uid})}
+  commit();closeEdit();route()};
+ov.onclick=e=>{if(e.target===ov)closeEdit()};
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!ov.hidden)closeEdit()});
+function confirmBox(msg,yes){
+  const c=document.createElement('div');c.className='ov';c.innerHTML='<div class="dlg sm"><p>'+esc(msg)+'</p><div class="ctrl end"><button class="chip" type="button">Cancel</button><button class="chip warn" type="button">Yes</button></div></div>';
+  document.body.appendChild(c);const[b1,b2]=c.querySelectorAll('button');b1.onclick=()=>c.remove();b2.onclick=()=>{c.remove();yes()};b1.focus();
+}
+document.addEventListener('click',e=>{const b=e.target.closest('.edit,[data-new]');if(!b)return;openEdit(b.dataset.id||null)});
+
+
+function notes(w){
+  const tba=train.filter(s=>s.instructors.some(p=>p.name==='TBA'));
+  const ov=[],byP={};
+  const mins=(d,h)=>h?pd(d).getTime()/6e4+(+h.slice(0,2))*60+(+h.slice(3,5)):null;
+  train.forEach(s=>{const a=mins(s.date,s.brief||s.start);let b=mins(s.date,s.end);if(a==null||b==null)return;if(b<a)b+=1440;names(s).forEach(n=>{if(n!=='TBA')(byP[n]??=[]).push([a,b,s])})});
+  for(const[n,L] of Object.entries(byP)){L.sort((x,y)=>x[0]-y[0]);for(let i=1;i<L.length;i++)if(L[i][0]<L[i-1][1])ov.push(n+': '+fmt(L[i][2].date)+' '+L[i-1][2].fleet+' '+L[i-1][2].activity+' overlaps '+L[i][2].fleet+' '+L[i][2].activity)}
+  const N=[
+   'Data: the current A320, A330 and A340 simulator rosters plus any amendments, published by the training department. Last updated '+(META.updated||'unknown')+'.',
+   'In each roster block the first name is read as the instructor/examiner (giving) and the names below as crew (receiving). Two names with a slash are both shown as giving, in the order written.',
+   'Surnames written alone are matched to full names (Funston, Gough, Schwaeble, Nieuwenhuizen). "(man)" is shown exactly as on the roster.',
+   'Air Mauritius, Springbok and Private Fixed Base bookings are treated as external and left out of the counts.',
+   'Your own edits stay on this phone only. If the official roster later changes a session you edited, it is tagged so you can check it.',
+   ...tba.map(s=>'Instructor still TBA: '+s.fleet+' '+s.activity+', '+fmt(s.date)+'.'),
+   ...(ov.length?ov.map(x=>'Possible double booking — '+x+'.'):['No one is booked on two sessions at the same time.']),
+   ...w.map(x=>'Builder note: '+x)];
+  document.getElementById('notelist').innerHTML=N.map(n=>'<li>'+esc(n)+'</li>').join('');
+}
+const V={me:vMe,all:vAll,people:vPeople,changes:vChanges};
+function route(){let h=location.hash.slice(1);
+  if(h.startsWith('p-')){const n=ALL.find(x=>slug(x)===h.slice(2));if(n)setMe(n);h='me'}
+  const v=V[h]?h:'me';document.querySelectorAll('nav a').forEach(a=>a.toggleAttribute('aria-current',a.dataset.v===v));V[v]()}
+addEventListener('hashchange',()=>{route();scrollTo(0,0)});
+BOOT.start=(data,meta)=>{DATA=data.sessions;BASE=Object.fromEntries(DATA.map(s=>[s.id,s]));META=meta;rebuild();notes(data.warnings||[]);route()};
+}
+</script>
+<script>
+{
+const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const $=id=>document.getElementById(id);
+let ENC=null;
+async function decrypt(enc,pw){
+  const km=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
+  const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(enc.salt),iterations:enc.iter,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['decrypt']);
+  const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(enc.iv)},key,b64(enc.ct));
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+const getPw=()=>{try{return localStorage.getItem('simPass')||''}catch(e){return ''}};
+const setPw=v=>{try{v?localStorage.setItem('simPass',v):localStorage.removeItem('simPass')}catch(e){}};
+function header(){
+  const m=(ENC.months||[]).map(x=>{const[y,mo]=x.split('-');return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][mo-1]+' '+y}).join(', ');
+  $('sub').innerHTML='A320 · A330 · A340 combined'+(m?' — '+m:'')+'<span class="upd">Updated '+ENC.updated.replace(/[<>&]/g,'')+' <button type="button" id="chk">Check for updates</button> <button type="button" id="lockbtn">Lock</button></span>';
+  $('chk').onclick=async()=>{$('chk').textContent='Checking…';const old=ENC.ct;await load(true);$('chk')&&($('chk').textContent=ENC.ct===old?'Up to date':'Updated')};
+  $('lockbtn').onclick=()=>{setPw('');location.reload()};
+}
+async function unlock(pw,quiet){
+  try{const data=await decrypt(ENC,pw);setPw(pw);$('lock').hidden=true;$('nav').hidden=false;$('main').hidden=false;header();BOOT.start(data,{updated:ENC.updated});return true}
+  catch(e){if(!quiet)$('lerr').textContent='That passphrase did not work. Check it and try again.';return false}
+}
+function showLock(){$('lock').hidden=false;$('nav').hidden=true;$('main').hidden=true;$('pw').focus()}
+async function load(fresh){
+  try{const r=await fetch('roster.enc.json',{cache:fresh?'reload':'no-cache'});if(!r.ok)throw 0;ENC=await r.json()}
+  catch(e){if(!ENC){$('main').innerHTML='<p class="empty" style="margin-top:30px">Could not load the roster. Connect to the internet once to download it; after that it works offline.</p>';return}}
+  const pw=getPw();if(!(pw&&await unlock(pw,true)))showLock();
+}
+$('lockf').onsubmit=async e=>{e.preventDefault();$('lerr').textContent='Unlocking…';await unlock($('pw').value.trim(),false)};
+if('serviceWorker' in navigator&&location.protocol==='https:'||location.hostname==='localhost')navigator.serviceWorker?.register('sw.js').catch(()=>{});
+if(!crypto.subtle){$('main').innerHTML='<p class="empty" style="margin-top:30px">Open this page from its web address (https), not as a saved file.</p>'}else load(false);
+}
+</script>
+</body></html>
