@@ -140,17 +140,18 @@ let E={mod:{},add:[]};
 try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&j.mod)E=j}catch(e){}
 let canSave=true;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(E))}catch(e){canSave=false}};
-let DATA=[],BASE={},META={};
+let DATA=[],BASE={},META={},INSTR=null;
 let SS=[],train=[],ALL=[],mine=[],ME='';
 function rebuild(){
   for(const id of Object.keys(E.mod))if(!BASE[id])delete E.mod[id];
   SS=DATA.filter(s=>E.mod[s.id]!==null).map(s=>E.mod[s.id]?{...E.mod[s.id],id:s.id,edited:1,stale:E.mod[s.id]._base&&E.mod[s.id]._base!==sig(s)}:s).concat(E.add.map(s=>({...s,edited:1,local:1})));
   SS.sort((x,y)=>(x.date+(x.brief||x.start)).localeCompare(y.date+(y.brief||y.start))||x.fleet.localeCompare(y.fleet));
   train=SS.filter(s=>!s.external);
-  ALL=[...new Set(train.flatMap(names))].filter(n=>n&&n!=='TBA').sort((a,b)=>a.localeCompare(b));
+  const EVERY=[...new Set(train.flatMap(names))].filter(n=>n&&n!=='TBA').sort((a,b)=>a.localeCompare(b));
+  ALL=INSTR&&INSTR.length?[...INSTR].sort((a,b)=>a.localeCompare(b)):EVERY;
   if(ME&&!ALL.includes(ME))ME='';
   mine=train.filter(s=>names(s).includes(ME));
-  document.getElementById('names').innerHTML=ALL.map(n=>'<option value="'+esc(n)+'">').join('');
+  document.getElementById('names').innerHTML=[...new Set([...ALL,...EVERY])].map(n=>'<option value="'+esc(n)+'">').join('');
   kpis();
 }
 const nEdits=()=>Object.keys(E.mod).length+E.add.length;
@@ -190,7 +191,7 @@ const banner=()=>nEdits()?'<div class="ebar">'+nEdits()+' change'+(nEdits()>1?'s
 function vMe(){
   const L=st.upcoming?mine.filter(s=>s.date>=TODAY):mine;
   M.innerHTML=banner()+'<div class="ctrl"><select id="who" aria-label="Whose sessions"><option value="">Choose your name…</option>'+ALL.map(n=>'<option'+(n===ME?' selected':'')+'>'+esc(n)+'</option>').join('')+'</select></div>'+
-   (ME?'<div class="ctrl"><button class="chip" type="button" id="up" aria-pressed="'+st.upcoming+'">From today only</button><button class="chip" type="button" data-new>+ Add session</button></div>'+byWeek(L,true,'No sessions on these rosters.'):'<p class="empty">Pick your name to see the sessions you are giving and receiving. Your choice is remembered on this device.</p>');
+   (ME?'<div class="ctrl"><button class="chip" type="button" id="up" aria-pressed="'+st.upcoming+'">From today only</button><button class="chip" type="button" data-new>+ Add session</button></div>'+byWeek(L,true,'No sessions on these rosters.'):'<p class="empty">Pick your name from the instructor list to see the sessions you are giving and receiving. Your choice is remembered on this device.</p>');
   const w=document.getElementById('who');w.onchange=()=>{setMe(w.value);vMe()};
   const u=document.getElementById('up');if(u)u.onclick=()=>{st.upcoming=!st.upcoming;vMe()};
 }
@@ -297,7 +298,7 @@ function route(){let h=location.hash.slice(1);
   if(h.startsWith('p-')){const n=ALL.find(x=>slug(x)===h.slice(2));if(n)setMe(n);h='me'}
   const v=V[h]?h:'me';document.querySelectorAll('nav a').forEach(a=>a.toggleAttribute('aria-current',a.dataset.v===v));V[v]()}
 addEventListener('hashchange',()=>{route();scrollTo(0,0)});
-BOOT.start=(data,meta)=>{DATA=data.sessions;BASE=Object.fromEntries(DATA.map(s=>[s.id,s]));META=meta;rebuild();notes(data.warnings||[]);route()};
+BOOT.start=(data,meta)=>{DATA=data.sessions;INSTR=data.instructors||null;BASE=Object.fromEntries(DATA.map(s=>[s.id,s]));META=meta;rebuild();notes(data.warnings||[]);route()};
 }
 </script>
 <script>
