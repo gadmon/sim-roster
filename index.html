@@ -166,8 +166,8 @@ function strip(s,showRole){
   let b='<div><div class="hd"><span class="fl">'+esc(s.fleet)+'</span><span class="act">'+esc(s.activity||'—')+'</span>'+(s.amend&&!s.edited?'<span class="amd">'+esc(s.amend)+'</span>':'')+(s.edited?'<span class="amd ed">'+(s.local?'Added':'Edited')+' on this device</span>':'')+(s.stale?'<span class="amd">Official roster changed since your edit</span>':'')+(r?'<span class="role '+r+'">'+(r==='g'?'Giving':'Receiving')+'</span>':'')+'</div>';
   if(s.external)b+='<div class="ppl">External / other booking'+(s.notes.length?' · '+s.notes.map(esc).join(' · '):'')+'</div>';
   else{
-    b+='<div class="ppl">Instructor: <b>'+(s.instructors.map(nm).join(' / ')||'—')+'</b></div><div class="ppl">Crew: <b>'+(s.crew.map(nm).join(', ')||'—')+'</b></div>';
-    const fl=[];if(s.instructors.some(p=>p.name==='TBA'))fl.push('Instructor still TBA');if(s.notes.length)fl.push('Roster also shows: '+s.notes.map(esc).join(', '));
+    b+='<div class="ppl">Instructor: <b>'+(s.instructors.map(p=>p.name==='TBA'?'<i>not yet assigned</i>':nm(p)).join(' / ')||'—')+'</b></div><div class="ppl">Crew: <b>'+(s.crew.map(nm).join(', ')||'—')+'</b></div>';
+    const fl=[];if(s.notes.length)fl.push('Roster also shows: '+s.notes.map(esc).join(', '));
     if(fl.length)b+='<div class="note">'+fl.join(' · ')+'</div>';
   }
   return '<div class="strip'+(s.external?' ext':'')+'" style="--fc:'+FC[s.fleet]+'">'+time+b+'</div><button class="edit" data-id="'+esc(s.id)+'" aria-label="Edit '+esc(s.activity)+' '+esc(fmt(s.date))+'">Edit</button></div>';
@@ -186,7 +186,7 @@ function kpis(){
   document.getElementById('kpis').innerHTML=!ME?'':[[mine.length,'my sessions'],[g,'giving'],[mine.length-g,'receiving'],[next?fmt(next.date).replace(/^\w+ /,''):'—','my next']].map(([a,b])=>'<div class="kpi"><b>'+esc(a)+'</b><span>'+b+'</span></div>').join('');
 }
 const M=document.getElementById('main');
-const st={fleet:'All',q:'',ext:false,upcoming:false};
+const st={fleet:'All',q:'',ext:false,upcoming:true,past:false};
 const banner=()=>nEdits()?'<div class="ebar">'+nEdits()+' change'+(nEdits()>1?'s':'')+' made on this device'+(canSave?'':' — <b>this browser is not saving them</b>')+'. <a href="#changes">Manage</a></div>':'';
 function vMe(){
   const L=st.upcoming?mine.filter(s=>s.date>=TODAY):mine;
@@ -196,12 +196,13 @@ function vMe(){
   const u=document.getElementById('up');if(u)u.onclick=()=>{st.upcoming=!st.upcoming;vMe()};
 }
 function vAll(){
-  M.innerHTML=banner()+'<div class="ctrl"><input id="q" type="search" placeholder="Search name or exercise" value="'+esc(st.q)+'" aria-label="Search"></div><div class="ctrl">'+['All','A320','A330','A340'].map(x=>'<button class="chip" type="button" data-f="'+x+'" aria-pressed="'+(st.fleet===x)+'">'+x+'</button>').join('')+'<button class="chip" type="button" id="ex" aria-pressed="'+st.ext+'">Show external</button><button class="chip" type="button" data-new>+ Add</button></div><div id="res"></div>';
+  M.innerHTML=banner()+'<div class="ctrl"><input id="q" type="search" placeholder="Search name or exercise" value="'+esc(st.q)+'" aria-label="Search"></div><div class="ctrl">'+['All','A320','A330','A340'].map(x=>'<button class="chip" type="button" data-f="'+x+'" aria-pressed="'+(st.fleet===x)+'">'+x+'</button>').join('')+'<button class="chip" type="button" id="pa" aria-pressed="'+st.past+'">Include past</button><button class="chip" type="button" id="ex" aria-pressed="'+st.ext+'">Show external</button><button class="chip" type="button" data-new>+ Add</button></div><div id="res"></div>';
   const draw=()=>{const q=st.q.trim().toLowerCase();
-    document.getElementById('res').innerHTML=byWeek(SS.filter(s=>(st.ext||!s.external)&&(st.fleet==='All'||s.fleet===st.fleet)&&(!q||(s.activity+' '+names(s).join(' ')+' '+s.notes.join(' ')).toLowerCase().includes(q))),false,'Nothing matches.')};
+    document.getElementById('res').innerHTML=byWeek(SS.filter(s=>(st.past||s.date>=TODAY)&&(st.ext||!s.external)&&(st.fleet==='All'||s.fleet===st.fleet)&&(!q||(s.activity+' '+names(s).join(' ')+' '+s.notes.join(' ')).toLowerCase().includes(q))),false,'Nothing matches.')};
   const q=document.getElementById('q');q.oninput=()=>{st.q=q.value;draw()};
   M.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{st.fleet=b.dataset.f;vAll()});
   document.getElementById('ex').onclick=()=>{st.ext=!st.ext;vAll()};
+  document.getElementById('pa').onclick=()=>{st.past=!st.past;vAll()};
   draw();
 }
 function vPeople(){
@@ -288,7 +289,7 @@ function notes(w){
    'Surnames written alone are matched to full names (Funston, Gough, Schwaeble, Nieuwenhuizen). "(man)" is shown exactly as on the roster.',
    'Air Mauritius, Springbok and Private Fixed Base bookings are treated as external and left out of the counts.',
    'Your own edits stay on this phone only. If the official roster later changes a session you edited, it is tagged so you can check it.',
-   ...tba.map(s=>'Instructor still TBA: '+s.fleet+' '+s.activity+', '+fmt(s.date)+'.'),
+   ...(tba.length?['Instructor not yet assigned on '+tba.length+' session'+(tba.length>1?'s':'')+' (search "TBA" under All). Next: '+tba.filter(s=>s.date>=TODAY).slice(0,5).map(s=>s.fleet+' '+s.activity+' '+fmt(s.date)).join('; ')+'.']:[]),
    ...(ov.length?ov.map(x=>'Possible double booking — '+x+'.'):['No one is booked on two sessions at the same time.']),
    ...w.map(x=>'Builder note: '+x)];
   document.getElementById('notelist').innerHTML=N.map(n=>'<li>'+esc(n)+'</li>').join('');
