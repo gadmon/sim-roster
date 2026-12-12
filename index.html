@@ -19,7 +19,7 @@
    PICTURE: the strips themselves, grouped by week; the "my week" board is the hero.
    COLOUR and TYPE: white/ink with one mint field; fleet tags as small colour keys. Space Grotesk + Inter.
    LAYOUT: one column, sticky tab bar, large hanging times on the left of each strip. */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d0f10);--ink:light-dark(#111416,#eef1f2);--mute:light-dark(#5d666c,#9aa4aa);--line:light-dark(#e3e7e9,#24292c);--card:light-dark(#f6f8f8,#15191b);--mint:light-dark(#b8f5d0,#123d29);--mintInk:light-dark(#0b3a22,#b8f5d0);--a320:#2f7de1;--a330:#e0812b;--a340:#17a398;--warn:light-dark(#9a5b00,#f2b45a)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d0f10);--ink:light-dark(#111416,#eef1f2);--mute:light-dark(#5d666c,#9aa4aa);--line:light-dark(#e3e7e9,#24292c);--card:light-dark(#f6f8f8,#15191b);--mint:light-dark(#b8f5d0,#123d29);--mintInk:light-dark(#0b3a22,#b8f5d0);--a320:#2f7de1;--a330:#e0812b;--a340:#17a398;--red:light-dark(#c62828,#ff6b6b);--warn:light-dark(#9a5b00,#f2b45a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
@@ -71,6 +71,12 @@ main{padding:14px 0 40px}
 .ppl{margin-top:4px;font-size:14px;color:var(--mute)}
 .ppl b{color:var(--ink);font-weight:600}
 .me{background:var(--mint);color:var(--mintInk);border-radius:3px;padding:0 3px}
+.strip.chg{box-shadow:inset 0 0 0 2px var(--red)}
+.rtag{font-size:12px;font-weight:700;color:#fff;background:var(--red);padding:1px 8px;border-radius:9px}
+.red{color:var(--red)!important}.was{display:block;color:var(--red);font-size:12px;font-weight:500}.ppl .was{display:inline}
+.rm .t,.rm .act,.rm .ppl b{text-decoration:line-through;opacity:.75}
+.cbar{background:color-mix(in srgb,var(--red) 12%,var(--bg));border:1px solid var(--red);color:var(--ink);border-radius:8px;padding:10px 12px;font-size:14px;margin:6px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.cbar b{color:var(--red)}.cbar .chip{min-height:40px}
 .amd{font-size:12px;font-weight:700;color:var(--warn);border:1px dashed currentColor;padding:0 6px;border-radius:9px}
 select{flex:1 1 240px;font-size:16px;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 .note{font-size:12px;color:var(--warn);margin-top:3px}
@@ -140,44 +146,52 @@ let E={mod:{},add:[]};
 try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&j.mod)E=j}catch(e){}
 let canSave=true;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(E))}catch(e){canSave=false}};
-let DATA=[],BASE={},META={},INSTR=null;
+let DATA=[],BASE={},META={},INSTR=null,REMOVED=[],SSV=[],mineV=[];
 let SS=[],train=[],ALL=[],mine=[],ME='';
 function rebuild(){
   for(const id of Object.keys(E.mod))if(!BASE[id])delete E.mod[id];
   SS=DATA.filter(s=>E.mod[s.id]!==null).map(s=>E.mod[s.id]?{...E.mod[s.id],id:s.id,edited:1,stale:E.mod[s.id]._base&&E.mod[s.id]._base!==sig(s)}:s).concat(E.add.map(s=>({...s,edited:1,local:1})));
   SS.sort((x,y)=>(x.date+(x.brief||x.start)).localeCompare(y.date+(y.brief||y.start))||x.fleet.localeCompare(y.fleet));
   train=SS.filter(s=>!s.external);
+  SSV=SS.concat(REMOVED).sort((x,y)=>(x.date+(x.brief||x.start)).localeCompare(y.date+(y.brief||y.start))||x.fleet.localeCompare(y.fleet));
   const EVERY=[...new Set(train.flatMap(names))].filter(n=>n&&n!=='TBA').sort((a,b)=>a.localeCompare(b));
   ALL=INSTR&&INSTR.length?[...INSTR].sort((a,b)=>a.localeCompare(b)):EVERY;
   if(ME&&!ALL.includes(ME))ME='';
   mine=train.filter(s=>names(s).includes(ME));
+  mineV=SSV.filter(s=>!s.external&&names(s).includes(ME));
   document.getElementById('names').innerHTML=[...new Set([...ALL,...EVERY])].map(n=>'<option value="'+esc(n)+'">').join('');
   kpis();
 }
 const nEdits=()=>Object.keys(E.mod).length+E.add.length;
 try{ME=localStorage.getItem('simWho')||''}catch(e){}
-function setMe(n){ME=n;try{localStorage.setItem('simWho',n)}catch(e){}mine=train.filter(s=>names(s).includes(ME));kpis()}
-const roleOf=s=>s.instructors.some(p=>p.name===ME)?'g':s.crew.some(p=>p.name===ME)?'r':null;
+function setMe(n){ME=n;try{localStorage.setItem('simWho',n)}catch(e){}mine=train.filter(s=>names(s).includes(ME));mineV=SSV.filter(s=>!s.external&&names(s).includes(ME));kpis()}
+const roleOf=s=>s.removed?null:s.instructors.some(p=>p.name===ME)?'g':s.crew.some(p=>p.name===ME)?'r':null;
 
-const nm=p=>{const n=esc(p.name)+(p.man?' (man)':'');return p.name===ME?'<span class="me">'+n+'</span>':n};
+const sd=d=>{const x=pd(d);return x.getDate()+' '+MN[x.getMonth()]};
+const isChg=s=>!!(s.change||s.removed);
+const nm=p=>{const n=esc(p.name)+(p.man?' (man)':'')+(p.tba?' (tba)':'');return p.name===ME?'<span class="me">'+n+'</span>':n};
 function strip(s,showRole){
   const r=showRole&&roleOf(s);
-  const time='<div class="t">'+esc(hh(s.start))+'<small>'+(s.brief?'brief '+esc(hh(s.brief))+'<br>':'')+'to '+esc(hh(s.end))+'</small></div>';
-  let b='<div><div class="hd"><span class="fl">'+esc(s.fleet)+'</span><span class="act">'+esc(s.activity||'—')+'</span>'+(s.amend&&!s.edited?'<span class="amd">'+esc(s.amend)+'</span>':'')+(s.edited?'<span class="amd ed">'+(s.local?'Added':'Edited')+' on this device</span>':'')+(s.stale?'<span class="amd">Official roster changed since your edit</span>':'')+(r?'<span class="role '+r+'">'+(r==='g'?'Giving':'Receiving')+'</span>':'')+'</div>';
+  const C=s.change&&s.change.type==='changed'?s.change:null,cf=k=>C&&C.fields.includes(k);
+  const tchg=cf('brief')||cf('start')||cf('end'),W=C?C.was:{};
+  const time='<div class="t'+(tchg?' red':'')+'">'+esc(hh(s.start))+'<small'+(tchg?' class="red"':'')+'>'+(s.brief?'brief '+esc(hh(s.brief))+'<br>':'')+'to '+esc(hh(s.end))+'</small>'+(tchg?'<small class="was">was '+esc(hh(W.start!==undefined?W.start:s.start))+'–'+esc(hh(W.end!==undefined?W.end:s.end))+((W.brief!==undefined?W.brief:s.brief)?' (brief '+esc(hh(W.brief!==undefined?W.brief:s.brief))+')':'')+'</small>':'')+'</div>';
+  const tag=s.removed?'<span class="rtag">Removed '+sd(s.removed)+'</span>':s.change?'<span class="rtag">'+(s.change.type==='new'?'New':'Changed')+' '+sd(s.change.on)+'</span>':'';
+  const wasP=k=>cf(k)?' <span class="was">(was '+esc((W[k]||'—').replace(/\bTBA\b/,'not assigned'))+')</span>':'';
+  let b='<div><div class="hd"><span class="fl">'+esc(s.fleet)+'</span><span class="act">'+esc(s.activity||'—')+'</span>'+tag+(s.amend&&!s.edited?'<span class="amd">'+esc(s.amend)+'</span>':'')+(s.edited?'<span class="amd ed">'+(s.local?'Added':'Edited')+' on this device</span>':'')+(s.stale?'<span class="amd">Official roster changed since your edit</span>':'')+(r?'<span class="role '+r+'">'+(r==='g'?'Giving':'Receiving')+'</span>':'')+'</div>';
   if(s.external)b+='<div class="ppl">External / other booking'+(s.notes.length?' · '+s.notes.map(esc).join(' · '):'')+'</div>';
   else{
-    b+='<div class="ppl">Instructor: <b>'+(s.instructors.map(p=>p.name==='TBA'?'<i>not yet assigned</i>':nm(p)).join(' / ')||'—')+'</b></div><div class="ppl">Crew: <b>'+(s.crew.map(nm).join(', ')||'—')+'</b></div>';
+    b+='<div class="ppl">Instructor: <b'+(cf('instructors')?' class="red"':'')+'>'+(s.instructors.map(p=>p.name==='TBA'?'<i>not yet assigned</i>':nm(p)).join(' / ')||'—')+'</b>'+wasP('instructors')+'</div><div class="ppl">Crew: <b'+(cf('crew')?' class="red"':'')+'>'+(s.crew.map(nm).join(', ')||'—')+'</b>'+wasP('crew')+'</div>';
     const fl=[];if(s.notes.length)fl.push('Roster also shows: '+s.notes.map(esc).join(', '));
     if(fl.length)b+='<div class="note">'+fl.join(' · ')+'</div>';
   }
-  return '<div class="strip'+(s.external?' ext':'')+'" style="--fc:'+FC[s.fleet]+'">'+time+b+'</div><button class="edit" data-id="'+esc(s.id)+'" aria-label="Edit '+esc(s.activity)+' '+esc(fmt(s.date))+'">Edit</button></div>';
+  return '<div class="strip'+(s.external?' ext':'')+(isChg(s)?' chg':'')+(s.removed?' rm':'')+'" style="--fc:'+FC[s.fleet]+'">'+time+b+'</div>'+(s.removed?'<span></span>':'<button class="edit" data-id="'+esc(s.id)+'" aria-label="Edit '+esc(s.activity)+' '+esc(fmt(s.date))+'">Edit</button>')+'</div>';
 }
 function byWeek(list,showRole,emptyMsg){
   if(!list.length)return '<p class="empty">'+emptyMsg+'</p>';
   const W={};list.forEach(s=>{(W[wkKey(s.date)]??=[]).push(s)});
   return Object.keys(W).sort().map(k=>{
     const L=W[k],g=L.filter(s=>roleOf(s)==='g').length,r=L.filter(s=>roleOf(s)==='r').length;
-    let h='<div class="wk"><h2>'+wkLabel(k)+'</h2><small>'+(showRole?g+' giving · '+r+' receiving':L.filter(s=>!s.external).length+' sessions')+'</small></div>',cur='';
+    let h='<div class="wk"><h2>'+wkLabel(k)+'</h2><small>'+(showRole?g+' giving · '+r+' receiving':L.filter(s=>!s.external&&!s.removed).length+' sessions')+'</small></div>',cur='';
     L.forEach(s=>{if(s.date!==cur){cur=s.date;h+='<div class="day'+(s.date===TODAY?' today':'')+'">'+fmt(s.date)+'</div>'}h+=strip(s,showRole)});
     return h}).join('');
 }
@@ -186,23 +200,30 @@ function kpis(){
   document.getElementById('kpis').innerHTML=!ME?'':[[mine.length,'my sessions'],[g,'giving'],[mine.length-g,'receiving'],[next?fmt(next.date).replace(/^\w+ /,''):'—','my next']].map(([a,b])=>'<div class="kpi"><b>'+esc(a)+'</b><span>'+b+'</span></div>').join('');
 }
 const M=document.getElementById('main');
-const st={fleet:'All',q:'',ext:false,upcoming:true,past:false};
+const st={fleet:'All',q:'',ext:false,upcoming:true,past:false,chg:false};
+function cbar(list,view){
+  const L=list.filter(s=>isChg(s)&&s.date>=TODAY);if(!L.length)return '';
+  const last=L.map(s=>s.removed||s.change.on).sort().pop();
+  return '<div class="cbar"><span><b>Roster changed '+sd(last)+'</b> — '+L.length+' upcoming session'+(L.length>1?'s':'')+(view==='me'?' of yours':'')+' changed, added or removed, shown in red.</span><button class="chip" type="button" id="oc" aria-pressed="'+st.chg+'">Show only changes</button></div>';
+}
 const banner=()=>nEdits()?'<div class="ebar">'+nEdits()+' change'+(nEdits()>1?'s':'')+' made on this device'+(canSave?'':' — <b>this browser is not saving them</b>')+'. <a href="#changes">Manage</a></div>':'';
 function vMe(){
-  const L=st.upcoming?mine.filter(s=>s.date>=TODAY):mine;
-  M.innerHTML=banner()+'<div class="ctrl"><select id="who" aria-label="Whose sessions"><option value="">Choose your name…</option>'+ALL.map(n=>'<option'+(n===ME?' selected':'')+'>'+esc(n)+'</option>').join('')+'</select></div>'+
+  const L=(st.upcoming?mineV.filter(s=>s.date>=TODAY):mineV).filter(s=>!st.chg||isChg(s));
+  M.innerHTML=banner()+(ME?cbar(mineV,'me'):'')+'<div class="ctrl"><select id="who" aria-label="Whose sessions"><option value="">Choose your name…</option>'+ALL.map(n=>'<option'+(n===ME?' selected':'')+'>'+esc(n)+'</option>').join('')+'</select></div>'+
    (ME?'<div class="ctrl"><button class="chip" type="button" id="up" aria-pressed="'+st.upcoming+'">From today only</button><button class="chip" type="button" data-new>+ Add session</button></div>'+byWeek(L,true,'No sessions on these rosters.'):'<p class="empty">Pick your name from the instructor list to see the sessions you are giving and receiving. Your choice is remembered on this device.</p>');
   const w=document.getElementById('who');w.onchange=()=>{setMe(w.value);vMe()};
   const u=document.getElementById('up');if(u)u.onclick=()=>{st.upcoming=!st.upcoming;vMe()};
+  const oc=document.getElementById('oc');if(oc)oc.onclick=()=>{st.chg=!st.chg;vMe()};
 }
 function vAll(){
-  M.innerHTML=banner()+'<div class="ctrl"><input id="q" type="search" placeholder="Search name or exercise" value="'+esc(st.q)+'" aria-label="Search"></div><div class="ctrl">'+['All','A320','A330','A340'].map(x=>'<button class="chip" type="button" data-f="'+x+'" aria-pressed="'+(st.fleet===x)+'">'+x+'</button>').join('')+'<button class="chip" type="button" id="pa" aria-pressed="'+st.past+'">Include past</button><button class="chip" type="button" id="ex" aria-pressed="'+st.ext+'">Show external</button><button class="chip" type="button" data-new>+ Add</button></div><div id="res"></div>';
+  M.innerHTML=banner()+cbar(SSV.filter(s=>!s.external),'all')+'<div class="ctrl"><input id="q" type="search" placeholder="Search name or exercise" value="'+esc(st.q)+'" aria-label="Search"></div><div class="ctrl">'+['All','A320','A330','A340'].map(x=>'<button class="chip" type="button" data-f="'+x+'" aria-pressed="'+(st.fleet===x)+'">'+x+'</button>').join('')+'<button class="chip" type="button" id="pa" aria-pressed="'+st.past+'">Include past</button><button class="chip" type="button" id="ex" aria-pressed="'+st.ext+'">Show external</button><button class="chip" type="button" data-new>+ Add</button></div><div id="res"></div>';
   const draw=()=>{const q=st.q.trim().toLowerCase();
-    document.getElementById('res').innerHTML=byWeek(SS.filter(s=>(st.past||s.date>=TODAY)&&(st.ext||!s.external)&&(st.fleet==='All'||s.fleet===st.fleet)&&(!q||(s.activity+' '+names(s).join(' ')+' '+s.notes.join(' ')).toLowerCase().includes(q))),false,'Nothing matches.')};
+    document.getElementById('res').innerHTML=byWeek(SSV.filter(s=>(!st.chg||isChg(s))&&(st.past||s.date>=TODAY)&&(st.ext||!s.external)&&(st.fleet==='All'||s.fleet===st.fleet)&&(!q||(s.activity+' '+names(s).join(' ')+' '+s.notes.join(' ')).toLowerCase().includes(q))),false,'Nothing matches.')};
   const q=document.getElementById('q');q.oninput=()=>{st.q=q.value;draw()};
   M.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{st.fleet=b.dataset.f;vAll()});
   document.getElementById('ex').onclick=()=>{st.ext=!st.ext;vAll()};
   document.getElementById('pa').onclick=()=>{st.past=!st.past;vAll()};
+  const oc=document.getElementById('oc');if(oc)oc.onclick=()=>{st.chg=!st.chg;vAll()};
   draw();
 }
 function vPeople(){
@@ -299,7 +320,7 @@ function route(){let h=location.hash.slice(1);
   if(h.startsWith('p-')){const n=ALL.find(x=>slug(x)===h.slice(2));if(n)setMe(n);h='me'}
   const v=V[h]?h:'me';document.querySelectorAll('nav a').forEach(a=>a.toggleAttribute('aria-current',a.dataset.v===v));V[v]()}
 addEventListener('hashchange',()=>{route();scrollTo(0,0)});
-BOOT.start=(data,meta)=>{DATA=data.sessions;INSTR=data.instructors||null;BASE=Object.fromEntries(DATA.map(s=>[s.id,s]));META=meta;rebuild();notes(data.warnings||[]);route()};
+BOOT.start=(data,meta)=>{DATA=data.sessions;INSTR=data.instructors||null;REMOVED=(data.removed||[]).map(r=>({...r,id:'rm-'+r.id}));BASE=Object.fromEntries(DATA.map(s=>[s.id,s]));META=meta;rebuild();notes(data.warnings||[]);route()};
 }
 </script>
 <script>

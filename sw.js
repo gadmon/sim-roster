@@ -1,5 +1,5 @@
 // Sim Roster offline support: always try the network first, fall back to the saved copy.
-const CACHE = 'sim-roster-1796999451';
+const CACHE = 'sim-roster-1797057981';
 const SHELL = ['./', 'index.html', 'roster.enc.json', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
