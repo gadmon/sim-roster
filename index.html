@@ -59,10 +59,12 @@ main{padding:14px 0 40px}
 .day{margin:16px 0 6px;font-weight:600;font-size:14px;color:var(--mute)}
 .day.today{color:var(--ink)}
 .day.today::after{content:"Today";margin-left:8px;background:var(--ink);color:var(--bg);font-size:12px;padding:1px 7px;border-radius:9px}
-.strip{display:grid;grid-template-columns:70px minmax(0,1fr) auto;align-items:start;gap:0 12px;background:var(--card);border-left:6px solid var(--fc);border-radius:6px;padding:10px 12px;margin:6px 0}
+.strip{display:grid;grid-template-columns:76px minmax(0,1fr) auto;align-items:start;gap:0 12px;background:var(--card);border-left:6px solid var(--fc);border-radius:6px;padding:10px 12px;margin:6px 0}
 .strip.ext{opacity:.55}
-.t{font:700 18px/1.1 "Space Grotesk",sans-serif;white-space:nowrap}
+.t{font:700 20px/1.1 "Space Grotesk",sans-serif;white-space:nowrap}
 .t small{display:block;font:500 12px/1.3 Inter,sans-serif;color:var(--mute);margin-top:3px}
+.t small{white-space:normal}
+.t .tl{display:block;font:600 11px/1.2 Inter,sans-serif;color:var(--mute);margin-bottom:2px}
 .hd{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .fl{font-size:12px;font-weight:700;color:#fff;background:var(--fc);padding:1px 7px;border-radius:4px}
 .act{font-weight:600}
@@ -158,26 +160,28 @@ function rebuild(){
   ALL=INSTR&&INSTR.length?[...INSTR].sort((a,b)=>a.localeCompare(b)):EVERY;
   if(ME&&!ALL.includes(ME))ME='';
   mine=train.filter(s=>names(s).includes(ME));
-  mineV=SSV.filter(s=>!s.external&&names(s).includes(ME));
+  mineV=SSV.filter(s=>!s.external&&(names(s).includes(ME)||wasMine(s)));
   document.getElementById('names').innerHTML=[...new Set([...ALL,...EVERY])].map(n=>'<option value="'+esc(n)+'">').join('');
   kpis();
 }
 const nEdits=()=>Object.keys(E.mod).length+E.add.length;
 try{ME=localStorage.getItem('simWho')||''}catch(e){}
-function setMe(n){ME=n;try{localStorage.setItem('simWho',n)}catch(e){}mine=train.filter(s=>names(s).includes(ME));mineV=SSV.filter(s=>!s.external&&names(s).includes(ME));kpis()}
+function setMe(n){ME=n;try{localStorage.setItem('simWho',n)}catch(e){}mine=train.filter(s=>names(s).includes(ME));mineV=SSV.filter(s=>!s.external&&(names(s).includes(ME)||wasMine(s)));kpis()}
 const roleOf=s=>s.removed?null:s.instructors.some(p=>p.name===ME)?'g':s.crew.some(p=>p.name===ME)?'r':null;
 
 const sd=d=>{const x=pd(d);return x.getDate()+' '+MN[x.getMonth()]};
 const isChg=s=>!!(s.change||s.removed);
+const wasMine=s=>!!(ME&&s.change&&s.change.was&&[s.change.was.instructors,s.change.was.crew].some(v=>v&&v.split(', ').includes(ME)));
 const nm=p=>{const n=esc(p.name)+(p.man?' (man)':'')+(p.tba?' (tba)':'');return p.name===ME?'<span class="me">'+n+'</span>':n};
 function strip(s,showRole){
   const r=showRole&&roleOf(s);
   const C=s.change&&s.change.type==='changed'?s.change:null,cf=k=>C&&C.fields.includes(k);
   const tchg=cf('brief')||cf('start')||cf('end'),W=C?C.was:{};
-  const time='<div class="t'+(tchg?' red':'')+'">'+esc(hh(s.start))+'<small'+(tchg?' class="red"':'')+'>'+(s.brief?'brief '+esc(hh(s.brief))+'<br>':'')+'to '+esc(hh(s.end))+'</small>'+(tchg?'<small class="was">was '+esc(hh(W.start!==undefined?W.start:s.start))+'–'+esc(hh(W.end!==undefined?W.end:s.end))+((W.brief!==undefined?W.brief:s.brief)?' (brief '+esc(hh(W.brief!==undefined?W.brief:s.brief))+')':'')+'</small>':'')+'</div>';
+  const wv=k=>W[k]!==undefined?W[k]:s[k];
+  const time='<div class="t'+(tchg?' red':'')+'"><span class="tl">'+(s.brief?'Brief':'Sim')+'</span>'+esc(hh(s.brief||s.start))+'<small'+(tchg?' class="red"':'')+'>'+(s.brief?'Sim '+esc(hh(s.start))+'<br>to '+esc(hh(s.end)):'to '+esc(hh(s.end)))+'</small>'+(tchg?'<small class="was">was '+(wv('brief')?'brief '+esc(hh(wv('brief')))+'<br>sim ':'')+esc(hh(wv('start')))+'–'+esc(hh(wv('end')))+'</small>':'')+'</div>';
   const tag=s.removed?'<span class="rtag">Removed '+sd(s.removed)+'</span>':s.change?'<span class="rtag">'+(s.change.type==='new'?'New':'Changed')+' '+sd(s.change.on)+'</span>':'';
   const wasP=k=>cf(k)?' <span class="was">(was '+esc((W[k]||'—').replace(/\bTBA\b/,'not assigned'))+')</span>':'';
-  let b='<div><div class="hd"><span class="fl">'+esc(s.fleet)+'</span><span class="act">'+esc(s.activity||'—')+'</span>'+tag+(s.amend&&!s.edited?'<span class="amd">'+esc(s.amend)+'</span>':'')+(s.edited?'<span class="amd ed">'+(s.local?'Added':'Edited')+' on this device</span>':'')+(s.stale?'<span class="amd">Official roster changed since your edit</span>':'')+(r?'<span class="role '+r+'">'+(r==='g'?'Giving':'Receiving')+'</span>':'')+'</div>';
+  let b='<div><div class="hd"><span class="fl">'+esc(s.fleet)+'</span><span class="act">'+esc(s.activity||'—')+'</span>'+tag+(s.amend&&!s.edited&&!s.change?'<span class="amd">'+esc(s.amend)+'</span>':'')+(s.edited?'<span class="amd ed">'+(s.local?'Added':'Edited')+' on this device</span>':'')+(s.stale?'<span class="amd">Official roster changed since your edit</span>':'')+(r?'<span class="role '+r+'">'+(r==='g'?'Giving':'Receiving')+'</span>':(showRole&&wasMine(s)&&!names(s).includes(ME)?'<span class="rtag">No longer yours</span>':''))+'</div>';
   if(s.external)b+='<div class="ppl">External / other booking'+(s.notes.length?' · '+s.notes.map(esc).join(' · '):'')+'</div>';
   else{
     b+='<div class="ppl">Instructor: <b'+(cf('instructors')?' class="red"':'')+'>'+(s.instructors.map(p=>p.name==='TBA'?'<i>not yet assigned</i>':nm(p)).join(' / ')||'—')+'</b>'+wasP('instructors')+'</div><div class="ppl">Crew: <b'+(cf('crew')?' class="red"':'')+'>'+(s.crew.map(nm).join(', ')||'—')+'</b>'+wasP('crew')+'</div>';
