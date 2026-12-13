@@ -79,6 +79,12 @@ main{padding:14px 0 40px}
 .rm .t,.rm .act,.rm .ppl b{text-decoration:line-through;opacity:.75}
 .cbar{background:color-mix(in srgb,var(--red) 12%,var(--bg));border:1px solid var(--red);color:var(--ink);border-radius:8px;padding:10px 12px;font-size:14px;margin:6px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
 .cbar b{color:var(--red)}.cbar .chip{min-height:40px}
+.svc{background:color-mix(in srgb,var(--a340) 14%,var(--bg));border:1px solid var(--a340);border-radius:10px;padding:12px;margin:8px 0;font-size:14px}
+.svc h3{margin:0 0 4px;font-size:16px}.svc ul{margin:6px 0;padding-left:18px}.svc li{margin:8px 0}
+.svc a.chip{display:inline-flex;align-items:center;text-decoration:none;color:var(--bg);background:var(--ink)}
+.qrb{grid-column:2/4;justify-self:start;margin-top:8px;min-height:40px;padding:0 14px;border-radius:20px;border:2px solid var(--a340);background:var(--bg);color:var(--ink);font-weight:700;font-size:14px;cursor:pointer}
+.qrbox{background:#fff;border-radius:12px;padding:12px;display:grid;place-items:center;margin:10px auto;max-width:300px}.qrbox svg{width:100%;height:auto;display:block}
+.qrname{font-weight:700;text-align:center;margin-top:6px}.qrurl{font-size:12px;color:var(--mute);overflow-wrap:anywhere;text-align:center}
 .amd{font-size:12px;font-weight:700;color:var(--warn);border:1px dashed currentColor;padding:0 6px;border-radius:9px}
 select{flex:1 1 240px;font-size:16px;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 .note{font-size:12px;color:var(--warn);margin-top:3px}
@@ -126,6 +132,7 @@ details li{margin:4px 0}
 <div class="wrap"><details id="notes"><summary>How this was read &amp; points to check</summary><ul id="notelist"></ul></details></div>
 <div class="ov" id="ov" hidden><form class="dlg" id="dlg" autocomplete="off"></form></div>
 <datalist id="names"></datalist>
+<script src="qrcode.js"></script>
 <script>
 const BOOT={};
 {
@@ -148,7 +155,7 @@ let E={mod:{},add:[]};
 try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&j.mod)E=j}catch(e){}
 let canSave=true;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(E))}catch(e){canSave=false}};
-let DATA=[],BASE={},META={},INSTR=null,REMOVED=[],SSV=[],mineV=[];
+let SURV=null,DATA=[],BASE={},META={},INSTR=null,REMOVED=[],SSV=[],mineV=[];
 let SS=[],train=[],ALL=[],mine=[],ME='';
 function rebuild(){
   for(const id of Object.keys(E.mod))if(!BASE[id])delete E.mod[id];
@@ -188,7 +195,7 @@ function strip(s,showRole){
     const fl=[];if(s.notes.length)fl.push('Roster also shows: '+s.notes.map(esc).join(', '));
     if(fl.length)b+='<div class="note">'+fl.join(' · ')+'</div>';
   }
-  return '<div class="strip'+(s.external?' ext':'')+(isChg(s)?' chg':'')+(s.removed?' rm':'')+'" style="--fc:'+FC[s.fleet]+'">'+time+b+'</div>'+(s.removed?'<span></span>':'<button class="edit" data-id="'+esc(s.id)+'" aria-label="Edit '+esc(s.activity)+' '+esc(fmt(s.date))+'">Edit</button>')+'</div>';
+  return '<div class="strip'+(s.external?' ext':'')+(isChg(s)?' chg':'')+(s.removed?' rm':'')+'" style="--fc:'+FC[s.fleet]+'">'+time+b+'</div>'+(s.removed?'<span></span>':'<button class="edit" data-id="'+esc(s.id)+'" aria-label="Edit '+esc(s.activity)+' '+esc(fmt(s.date))+'">Edit</button>')+(showRole&&showQR(s)?'<button class="qrb" type="button" data-qr="'+esc(s.id)+'">Survey QR code for crew</button>':'')+'</div>';
 }
 function byWeek(list,showRole,emptyMsg){
   if(!list.length)return '<p class="empty">'+emptyMsg+'</p>';
@@ -213,7 +220,7 @@ function cbar(list,view){
 const banner=()=>nEdits()?'<div class="ebar">'+nEdits()+' change'+(nEdits()>1?'s':'')+' made on this device'+(canSave?'':' — <b>this browser is not saving them</b>')+'. <a href="#changes">Manage</a></div>':'';
 function vMe(){
   const L=(st.upcoming?mineV.filter(s=>s.date>=TODAY):mineV).filter(s=>!st.chg||isChg(s));
-  M.innerHTML=banner()+(ME?cbar(mineV,'me'):'')+'<div class="ctrl"><select id="who" aria-label="Whose sessions"><option value="">Choose your name…</option>'+ALL.map(n=>'<option'+(n===ME?' selected':'')+'>'+esc(n)+'</option>').join('')+'</select></div>'+
+  M.innerHTML=banner()+(ME?surveyCard()+cbar(mineV,'me'):'')+'<div class="ctrl"><select id="who" aria-label="Whose sessions"><option value="">Choose your name…</option>'+ALL.map(n=>'<option'+(n===ME?' selected':'')+'>'+esc(n)+'</option>').join('')+'</select></div>'+
    (ME?'<div class="ctrl"><button class="chip" type="button" id="up" aria-pressed="'+st.upcoming+'">From today only</button><button class="chip" type="button" data-new>+ Add session</button></div>'+byWeek(L,true,'No sessions on these rosters.'):'<p class="empty">Pick your name from the instructor list to see the sessions you are giving and receiving. Your choice is remembered on this device.</p>');
   const w=document.getElementById('who');w.onchange=()=>{setMe(w.value);vMe()};
   const u=document.getElementById('up');if(u)u.onclick=()=>{st.upcoming=!st.upcoming;vMe()};
@@ -319,12 +326,43 @@ function notes(w){
    ...w.map(x=>'Builder note: '+x)];
   document.getElementById('notelist').innerHTML=N.map(n=>'<li>'+esc(n)+'</li>').join('');
 }
+
+/* ---- satisfaction survey after Day 2 (20B) ---- */
+const SKEY='simSurveyDone';
+let SDONE={};try{SDONE=JSON.parse(localStorage.getItem(SKEY)||'{}')||{}}catch(e){}
+const nrm=x=>String(x||'').toUpperCase().replace(/\s+/g,' ').trim();
+const isDay2=s=>!!(SURV&&!s.removed&&!s.external&&SURV.day2.some(x=>nrm(s.activity).startsWith(nrm(x))));
+const tAt=(d,h)=>{const x=pd(d);x.setHours(+h.slice(0,2),+h.slice(3,5),0,0);return x};
+const simEnd=s=>{const a=tAt(s.date,s.start||'00h00'),b=tAt(s.date,s.end||s.start||'00h00');if(b<a)b.setDate(b.getDate()+1);return b};
+const sURL=(s,name)=>SURV.url.replace(/\{(fleet|date|exercise|instructor|name)\}/g,(m,k)=>encodeURIComponent(k==='fleet'?s.fleet:k==='date'?s.date:k==='exercise'?s.activity:k==='instructor'?s.instructors.map(p=>p.name).join(' / '):(name||'')));
+const dueSurveys=()=>!SURV||!ME?[]:train.filter(s=>isDay2(s)&&s.crew.some(p=>p.name===ME)&&Date.now()>=simEnd(s).getTime()+SURV.after*6e4&&!SDONE[s.id+'|'+ME]);
+function surveyCard(){
+  const L=dueSurveys();if(!L.length)return '';
+  return '<div class="svc"><h3>Training feedback</h3>Please complete our satisfaction survey for your Day 2 session'+(L.length>1?'s':'')+':<ul>'+
+   L.map(s=>'<li><b>'+esc(s.fleet+' '+s.activity)+'</b>, '+esc(fmt(s.date))+'<div class="ctrl" style="margin:6px 0 0"><a class="chip" href="'+esc(sURL(s,ME))+'" target="_blank" rel="noopener">Open survey</a><button class="chip" type="button" data-sdone="'+esc(s.id)+'">Done</button></div></li>').join('')+'</ul></div>';
+}
+const showQR=s=>!!(SURV&&isDay2(s)&&s.instructors.some(p=>p.name===ME)&&Date.now()>=simEnd(s).getTime()-SURV.qr_before*6e4);
+function openQR(id){
+  const s=SS.find(x=>x.id===id);if(!s)return;
+  const per=/\{name\}/.test(SURV.url)&&s.crew.length;
+  const items=per?s.crew.map(p=>({name:p.name,url:sURL(s,p.name)})):[{name:'',url:sURL(s,'')}];
+  const qr=u=>{try{const q=qrcode(0,'M');q.addData(u);q.make();return q.createSvgTag({cellSize:6,margin:2,scalable:true})}catch(e){return '<p>QR code could not be made.</p>'}};
+  const c=document.createElement('div');c.className='ov';
+  c.innerHTML='<div class="dlg"><h2 class="h">Survey for your crew</h2><p class="empty">'+esc(s.fleet+' '+s.activity+', '+fmt(s.date))+'. Students scan with their phone camera.</p>'+
+   items.map(it=>'<div class="qrbox">'+qr(it.url)+'</div>'+(it.name?'<div class="qrname">'+esc(it.name)+'</div>':'')+'<div class="qrurl">'+esc(it.url)+'</div>').join('')+
+   '<div class="ctrl end"><button class="chip pri" type="button">Close</button></div></div>';
+  document.body.appendChild(c);c.querySelector('button').onclick=()=>c.remove();c.onclick=e=>{if(e.target===c)c.remove()};
+}
+document.addEventListener('click',e=>{
+  const d=e.target.closest('[data-sdone]');if(d){SDONE[d.dataset.sdone+'|'+ME]=Date.now();try{localStorage.setItem(SKEY,JSON.stringify(SDONE))}catch(x){}route();return}
+  const q=e.target.closest('[data-qr]');if(q)openQR(q.dataset.qr);
+});
 const V={me:vMe,all:vAll,people:vPeople,changes:vChanges};
 function route(){let h=location.hash.slice(1);
   if(h.startsWith('p-')){const n=ALL.find(x=>slug(x)===h.slice(2));if(n)setMe(n);h='me'}
   const v=V[h]?h:'me';document.querySelectorAll('nav a').forEach(a=>a.toggleAttribute('aria-current',a.dataset.v===v));V[v]()}
 addEventListener('hashchange',()=>{route();scrollTo(0,0)});
-BOOT.start=(data,meta)=>{DATA=data.sessions;INSTR=data.instructors||null;REMOVED=(data.removed||[]).map(r=>({...r,id:'rm-'+r.id}));BASE=Object.fromEntries(DATA.map(s=>[s.id,s]));META=meta;rebuild();notes(data.warnings||[]);route()};
+BOOT.start=(data,meta)=>{SURV=data.survey||null;DATA=data.sessions;INSTR=data.instructors||null;REMOVED=(data.removed||[]).map(r=>({...r,id:'rm-'+r.id}));BASE=Object.fromEntries(DATA.map(s=>[s.id,s]));META=meta;rebuild();notes(data.warnings||[]);route()};
 }
 </script>
 <script>
