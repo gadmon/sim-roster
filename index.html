@@ -333,15 +333,16 @@ let SDONE={};try{SDONE=JSON.parse(localStorage.getItem(SKEY)||'{}')||{}}catch(e)
 const nrm=x=>String(x||'').toUpperCase().replace(/\s+/g,' ').trim();
 const isDay2=s=>!!(SURV&&!s.removed&&!s.external&&SURV.day2.some(x=>nrm(s.activity).startsWith(nrm(x))));
 const tAt=(d,h)=>{const x=pd(d);x.setHours(+h.slice(0,2),+h.slice(3,5),0,0);return x};
+const sStart=s=>tAt(s.date,s.brief||s.start||'00h00');
 const simEnd=s=>{const a=tAt(s.date,s.start||'00h00'),b=tAt(s.date,s.end||s.start||'00h00');if(b<a)b.setDate(b.getDate()+1);return b};
 const sURL=(s,name)=>SURV.url.replace(/\{(fleet|date|exercise|instructor|name)\}/g,(m,k)=>encodeURIComponent(k==='fleet'?s.fleet:k==='date'?s.date:k==='exercise'?s.activity:k==='instructor'?s.instructors.map(p=>p.name).join(' / '):(name||'')));
-const dueSurveys=()=>!SURV||!ME?[]:train.filter(s=>isDay2(s)&&s.crew.some(p=>p.name===ME)&&Date.now()>=simEnd(s).getTime()+SURV.after*6e4&&!SDONE[s.id+'|'+ME]);
+const dueSurveys=()=>!SURV||!ME?[]:train.filter(s=>isDay2(s)&&s.crew.some(p=>p.name===ME)&&Date.now()>=sStart(s).getTime()+(SURV.student_offset||0)*6e4&&!SDONE[s.id+'|'+ME]);
 function surveyCard(){
   const L=dueSurveys();if(!L.length)return '';
-  return '<div class="svc"><h3>Training feedback</h3>Please complete our satisfaction survey for your Day 2 session'+(L.length>1?'s':'')+':<ul>'+
-   L.map(s=>'<li><b>'+esc(s.fleet+' '+s.activity)+'</b>, '+esc(fmt(s.date))+'<div class="ctrl" style="margin:6px 0 0"><a class="chip" href="'+esc(sURL(s,ME))+'" target="_blank" rel="noopener">Open survey</a><button class="chip" type="button" data-sdone="'+esc(s.id)+'">Done</button></div></li>').join('')+'</ul></div>';
+  return '<div class="svc"><h3>Training feedback</h3>Please complete our satisfaction survey for your Day 2 (20B) session'+(L.length>1?'s':'')+'. It stays here until you take it or cancel it.'+'<ul>'+
+   L.map(s=>'<li><b>'+esc(s.fleet+' '+s.activity)+'</b>, '+esc(fmt(s.date))+'<div class="ctrl" style="margin:6px 0 0"><a class="chip" href="'+esc(sURL(s,ME))+'" target="_blank" rel="noopener" data-sdone="'+esc(s.id)+'" data-keep="1">Take survey</a><button class="chip" type="button" data-sdone="'+esc(s.id)+'">Cancel</button></div></li>').join('')+'</ul></div>';
 }
-const showQR=s=>!!(SURV&&isDay2(s)&&s.instructors.some(p=>p.name===ME)&&Date.now()>=simEnd(s).getTime()-SURV.qr_before*6e4);
+const showQR=s=>!!(SURV&&isDay2(s)&&s.instructors.some(p=>p.name===ME)&&Date.now()>=sStart(s).getTime()+(SURV.qr_offset||0)*6e4);
 function openQR(id){
   const s=SS.find(x=>x.id===id);if(!s)return;
   const per=/\{name\}/.test(SURV.url)&&s.crew.length;
@@ -354,7 +355,7 @@ function openQR(id){
   document.body.appendChild(c);c.querySelector('button').onclick=()=>c.remove();c.onclick=e=>{if(e.target===c)c.remove()};
 }
 document.addEventListener('click',e=>{
-  const d=e.target.closest('[data-sdone]');if(d){SDONE[d.dataset.sdone+'|'+ME]=Date.now();try{localStorage.setItem(SKEY,JSON.stringify(SDONE))}catch(x){}route();return}
+  const d=e.target.closest('[data-sdone]');if(d){SDONE[d.dataset.sdone+'|'+ME]=Date.now();try{localStorage.setItem(SKEY,JSON.stringify(SDONE))}catch(x){}if(d.dataset.keep)setTimeout(route,300);else route();return}
   const q=e.target.closest('[data-qr]');if(q)openQR(q.dataset.qr);
 });
 const V={me:vMe,all:vAll,people:vPeople,changes:vChanges};
