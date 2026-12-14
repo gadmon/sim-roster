@@ -128,6 +128,8 @@ details li{margin:4px 0}
 </style>
 <section class="lock" id="lock" hidden><h2>Enter roster passphrase</h2><p class="empty">Ask the training department for the passphrase. You only need to enter it once on this phone.</p>
 <form id="lockf"><input id="pw" type="password" autocomplete="current-password" aria-label="Passphrase" required><div class="err" id="lerr" role="alert"></div><button class="chip pri" type="submit">Unlock</button></form></section>
+<section class="lock terms" id="terms" hidden></section>
+<style>.terms{max-width:560px}.terms h2{font-size:22px;line-height:1.2}.terms ol{padding-left:20px}.terms li{margin:8px 0}.terms .ctrl{position:sticky;bottom:0;background:var(--bg);padding:10px 0 calc(10px + env(safe-area-inset-bottom))}.terms .chip{flex:1}</style>
 <main class="wrap" id="main"></main>
 <div class="wrap"><details id="notes"><summary>How this was read &amp; points to check</summary><ul id="notelist"></ul></details></div>
 <div class="ov" id="ov" hidden><form class="dlg" id="dlg" autocomplete="off"></form></div>
@@ -320,6 +322,7 @@ function notes(w){
    'In each roster block the first name is read as the instructor/examiner (giving) and the names below as crew (receiving). Two names with a slash are both shown as giving, in the order written.',
    'Surnames written alone are matched to full names (Funston, Gough, Schwaeble, Nieuwenhuizen). "(man)" is shown exactly as on the roster.',
    'Air Mauritius, Springbok and Private Fixed Base bookings are treated as external and left out of the counts.',
+   ...(META.accepted?['You accepted the terms of use (version '+META.accepted.v+') on '+fmt(META.accepted.on.slice(0,10))+'.']:[]),
    'Your own edits stay on this phone only. If the official roster later changes a session you edited, it is tagged so you can check it.',
    ...(tba.length?['Instructor not yet assigned on '+tba.length+' session'+(tba.length>1?'s':'')+' (search "TBA" under All). Next: '+tba.filter(s=>s.date>=TODAY).slice(0,5).map(s=>s.fleet+' '+s.activity+' '+fmt(s.date)).join('; ')+'.']:[]),
    ...(ov.length?ov.map(x=>'Possible double booking — '+x+'.'):['No one is booked on two sessions at the same time.']),
@@ -386,8 +389,21 @@ function header(){
   $('lockbtn').onclick=()=>{setPw('');location.reload()};
 }
 async function unlock(pw,quiet){
-  try{const data=await decrypt(ENC,pw);setPw(pw);$('lock').hidden=true;$('nav').hidden=false;$('main').hidden=false;header();BOOT.start(data,{updated:ENC.updated});return true}
+  try{const data=await decrypt(ENC,pw);setPw(pw);$('lock').hidden=true;
+    const go=()=>{$('terms').hidden=true;$('nav').hidden=false;$('main').hidden=false;header();BOOT.start(data,{updated:ENC.updated,accepted:getTerms()})};
+    const T=data.terms,acc=getTerms();
+    if(T&&!(acc&&acc.v===T.version)){showTerms(T,go)}else go();
+    return true}
   catch(e){if(!quiet)$('lerr').textContent='That passphrase did not work. Check it and try again.';return false}
+}
+const getTerms=()=>{try{return JSON.parse(localStorage.getItem('simTerms')||'null')}catch(e){return null}};
+function showTerms(T,go){
+  const e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  $('nav').hidden=true;$('main').hidden=true;const t=$('terms');t.hidden=false;
+  t.innerHTML='<h2>'+e(T.title)+'</h2><p>'+e(T.intro)+'</p><p><b>'+e(T.lead)+'</b></p><ol>'+(T.points||[]).map(p=>'<li>'+e(p)+'</li>').join('')+'</ol><p>'+e(T.closing)+'</p><p class="empty">Version '+e(T.version)+'</p><div class="ctrl"><button class="chip" type="button" id="tdec">Decline</button><button class="chip pri" type="button" id="tacc">I agree</button></div>';
+  window.scrollTo(0,0);
+  $('tacc').onclick=()=>{try{localStorage.setItem('simTerms',JSON.stringify({v:T.version,on:new Date().toISOString()}))}catch(x){}go()};
+  $('tdec').onclick=()=>{setPw('');try{localStorage.removeItem('simTerms')}catch(x){}t.hidden=true;t.innerHTML='';$('lerr').textContent='You declined the terms of use, so the app is locked.';showLock()};
 }
 function showLock(){$('lock').hidden=false;$('nav').hidden=true;$('main').hidden=true;$('pw').focus()}
 async function load(fresh){
